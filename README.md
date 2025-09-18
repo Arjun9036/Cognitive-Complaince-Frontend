@@ -1,70 +1,149 @@
-# Getting Started with Create React App
+# 🧠 Cognitive Compliance  
+**AI-Powered Regulatory Scanning & Risk Mitigation System**  
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Cognitive Compliance is an intelligent platform that automates **regulatory document scanning, risk identification, and compliance management** using **NLP, NER, and machine learning**.  
+It helps organizations detect compliance gaps early, reduce manual review costs, and strengthen regulatory risk management.  
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 🚀 Features  
+- 📑 Parse regulatory and contractual documents (PDF/DOCX/TXT).  
+- 🔎 Named Entity Recognition (NER) for extracting laws, obligations, organizations, penalties, and deadlines.  
+- ⚖️ Risk detection engine that highlights **non-compliance and obligations**.  
+- 📊 Dual export formats: **JSON + CSV**.  
+- 📝 Contextual insights with **page numbers and sentence mapping**.  
+- 🌐 Dashboard integration ready (**React + Django/AWS cloud**).  
 
-### `npm start`
+---
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## 🏗️ Architecture  
+```
+📂 Cognitive-Compliance
+├── ui-dashboard/  #React-based frontend
+│── Backend/    # Django backend + AWS integration       
+│   └── services/        # NER pipeline + utilities
+│       ├── ner_pipeline.py
+│       └── utils/text_utils.py
+├── data/                # Sample regulatory docs
+├── outputs/             # JSON + CSV results
+└── README.md
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+---
 
-### `npm test`
+## ⚙️ Tech Stack  
+- **Frontend:** React, TailwindCSS, ShadCN/UI  
+- **Backend:** Django + Django REST Framework  
+- **Cloud:** AWS RDS (PostgreSQL), S3 (storage), EC2/Render deployment  
+- **AI/ML:** spaCy / HuggingFace Transformers, PyTorch  
+- **Utilities:** Pandas, NumPy, PDFPlumber / PyPDF2  
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+---
 
-### `npm run build`
+## 📖 How It Works  
+1. **Upload** a regulatory or contractual document.  
+2. **Pipeline Processing** with custom **NER + risk detection** models.  
+3. **Entity Filtering** for compliance-related entities.  
+4. **Risk Signal Mapping** for obligations and penalties.  
+5. **Results Export** to JSON and CSV (with context).  
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+---
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## 🛠️ Installation  
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### 1. Clone Repository  
+```bash
+git clone https://github.com/your-username/cognitive-compliance.git
+cd cognitive-compliance
+```
 
-### `npm run eject`
+### 2. Backend Setup  
+```bash
+cd backend
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+### 3. Frontend Setup  
+```bash
+cd ui-dashboard
+npm install
+npm run dev
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 4. Environment Variables  
+Create `.env` files:  
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+**Backend**  
+```env
+MONGODB_URI=xxxx
+MONGO_DB=xxxx
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+**Frontend**  
+```env
+VITE_API_URL=http://localhost:8000
+```
 
-## Learn More
+---
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## 📊 Example Output  
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+**JSON**  
+```json
+{
+  "document": "financial_regulation.pdf",
+  "entities": [
+    {"type": "LAW", "text": "GDPR", "page": 2, "sentence": "This contract must comply with GDPR regulations."},
+    {"type": "DATE", "text": "2025-12-31", "page": 3, "sentence": "All obligations must be fulfilled by 2025-12-31."}
+  ],
+  "risk_signals": [
+    {"type": "Penalty", "severity": "High", "context": "Failure to comply may result in fines."}
+  ]
+}
+```
 
-### Code Splitting
+**CSV**  
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+| Entity Type | Extracted Text | Page | Sentence Context | Risk Signal | Severity |
+|-------------|----------------|------|------------------|-------------|----------|
+| LAW         | GDPR           | 2    | This contract must comply with GDPR regulations. | -           | -        |
+| DATE        | 2025-12-31     | 3    | All obligations must be fulfilled by 2025-12-31. | Deadline    | Medium   |
 
-### Analyzing the Bundle Size
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## 🎯 Use Cases  
+- 📘 **Legal Teams** – Faster compliance review.  
+- 🏦 **Banking & Finance** – Adherence to GDPR, Basel III, etc.  
+- 🏥 **Healthcare** – HIPAA & clinical compliance.  
+- 🏭 **Manufacturing** – Vendor & safety compliance.  
 
-### Making a Progressive Web App
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## 🛤️ Roadmap  
+- [x] Document ingestion + NER pipeline  
+- [x] JSON & CSV export with context  
+- [ ] Risk classification with ML/LLMs  
+- [ ] Real-time compliance monitoring dashboard  
+- [ ] Full AWS deployment  
 
-### Advanced Configuration
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+## 🤝 Contributing  
+Contributions are welcome!  
+1. Fork the repo  
+2. Create a feature branch  
+3. Submit a PR 🚀  
 
-### Deployment
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+## 📜 License  
+MIT License  
 
-### `npm run build` fails to minify
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## 👨‍💻 Author  
+**Arjun Goyal**  
+- Software Engineer | AI & Compliance Systems  
+- [LinkedIn](https://www.linkedin.com/in/arjun-goyal-0276241ab) | [GitHub](https://github.com/Arjun9036)  
