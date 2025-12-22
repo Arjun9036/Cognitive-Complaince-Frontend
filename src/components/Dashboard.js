@@ -434,14 +434,28 @@ function App() {
   const [activeView, setActiveView] = useState('dashboard');
   const [isDownloading, setIsDownloading] = useState(false);
 
-  // Effect to load results from localStorage on initial mount
+  // --- UPDATED: Effect to load results + Check 60s Expiration ---
   useEffect(() => {
     try {
-      const savedResults = localStorage.getItem(STORAGE_KEY);
-      if (savedResults) {
-        const parsedData = JSON.parse(savedResults);
-        setResults(parsedData);
-        setAppState('results');
+      const savedItem = localStorage.getItem(STORAGE_KEY);
+      if (savedItem) {
+        const parsedItem = JSON.parse(savedItem);
+        
+        // Handle both old format (direct data) and new format (data + timestamp)
+        const data = parsedItem.timestamp ? parsedItem.data : parsedItem;
+        const timestamp = parsedItem.timestamp || 0;
+        const now = Date.now();
+
+        // If it has a timestamp and > 60 seconds have passed, clear session
+        if (parsedItem.timestamp && (now - timestamp > 60000)) {
+            console.log("Session expired (60s limit). Clearing data.");
+            localStorage.removeItem(STORAGE_KEY);
+            setAppState('welcome');
+        } else {
+            // Otherwise load the data
+            setResults(data);
+            setAppState('results');
+        }
       }
     } catch (e) {
       console.error("Failed to parse results from localStorage:", e);
@@ -449,6 +463,7 @@ function App() {
     }
   }, []);
 
+  // --- UPDATED: Save Timestamp on Upload ---
   const handleUpload = async (file) => {
     if (!file) return;
     setAppState('analyzing');
@@ -461,7 +476,13 @@ function App() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setResults(res.data);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+      
+      // SAVE with Timestamp
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          data: res.data,
+          timestamp: Date.now()
+      }));
+      
       setAppState('results');
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'An unknown analysis error occurred.');
@@ -469,7 +490,6 @@ function App() {
     }
   };
 
-  // Handler to reset the application state and clear localStorage
   const handleReset = () => {
     setAppState('welcome');
     setResults(null);
@@ -478,22 +498,33 @@ function App() {
     localStorage.removeItem(STORAGE_KEY);
   };
 
+  // --- UPDATED: Deployment Friendly Download ---
   const handleDownloadPdf = async () => {
     const dashboardElement = document.getElementById('dashboard-view');
+    
+    // Ensure we are on Dashboard view
+    if (activeView !== 'dashboard') {
+        alert("Please switch to the Dashboard tab to download the report.");
+        return;
+    }
+    
     if (!dashboardElement || !results) return;
 
     setIsDownloading(true);
 
     // Give React a moment to re-render with animations disabled
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
     try {
       const canvas = await html2canvas(dashboardElement, {
         scale: 2,
         backgroundColor: '#f8fafc', // slate-50
-        useCORS: true,
-        allowTaint: true,
+        useCORS: true,     // KEEP TRUE
+        allowTaint: false, // SET FALSE for Deployment Security
         logging: false,
+        scrollY: -window.scrollY, // Fix white space on scroll
+        windowWidth: document.documentElement.offsetWidth,
+        windowHeight: document.documentElement.offsetHeight
       });
 
       const imgData = canvas.toDataURL('image/png');
