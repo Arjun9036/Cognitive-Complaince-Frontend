@@ -3,7 +3,7 @@ import axios from "axios";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import html2canvas from "html2canvas";
 import {
   Loader2, AlertTriangle, Upload, FileText, CheckCircle, BarChart3,
@@ -17,8 +17,8 @@ import {
 } from "recharts";
 
 // --- Configuration ---
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL; // <<< CHANGED
-const STORAGE_KEY = process.env.REACT_APP_STORAGE_KEY;   // <<< CHANGED
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:8000";
+const STORAGE_KEY = process.env.REACT_APP_STORAGE_KEY || "complianceAppResults";
 
 const RISK_CATEGORY_CONFIG = {
   "Compliance Breach": { color: "#ef4444" },
@@ -72,7 +72,7 @@ const Button = ({ children, onClick, variant = 'primary', size = 'default', disa
 const Badge = ({ children, color, className = '' }) => (
   <span
     className={`inline-flex items-center rounded-full border-0 px-2.5 py-0.5 text-xs font-semibold ${className}`}
-    style={{ color: color, backgroundColor: `${color}2A` }} // Color with ~15% opacity
+    style={{ color: color, backgroundColor: `${color}2A` }} 
   >
     {children}
   </span>
@@ -260,7 +260,7 @@ const TabNavigation = ({ activeTab, setActiveTab }) => {
 
 // --- View Panels (Dashboard, Risks, Entities) ---
 
-const DashboardView = ({ results }) => {
+const DashboardView = ({ results, isPrinting = false }) => {
   const [selectedCategory, setSelectedCategory] = useState(null);
 
   const { chartData, topRisks } = useMemo(() => {
@@ -319,7 +319,7 @@ const DashboardView = ({ results }) => {
                 <ResponsiveContainer width="100%" height={250}>
                   <PieChart>
                     <Tooltip content={<CustomTooltip />} />
-                    <Pie data={chartData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={3} dataKey="value" nameKey="name">
+                    <Pie data={chartData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={3} dataKey="value" nameKey="name" isAnimationActive={!isPrinting}>
                       {chartData.map(e => <Cell key={e.name} fill={getRiskColor(e.name)} className="transition-opacity duration-300" style={{ opacity: !selectedCategory || selectedCategory === e.name ? 1 : 0.25 }} />)}
                     </Pie>
                   </PieChart>
@@ -346,7 +346,7 @@ const DashboardView = ({ results }) => {
                   <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} angle={-45} textAnchor="end" height={100} interval={0} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748b' }} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f1f5f9' }} />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} isAnimationActive={!isPrinting}>
                     {chartData.map(e => <Cell key={e.name} fill={getRiskColor(e.name)} className="transition-opacity duration-300" style={{ opacity: !selectedCategory || selectedCategory === e.name ? 1 : 0.25 }} />)}
                   </Bar>
                 </BarChart>
@@ -436,19 +436,18 @@ function App() {
 
   // Effect to load results from localStorage on initial mount
   useEffect(() => {
-    const savedResults = localStorage.getItem(STORAGE_KEY);
-    if (savedResults) {
-      try {
+    try {
+      const savedResults = localStorage.getItem(STORAGE_KEY);
+      if (savedResults) {
         const parsedData = JSON.parse(savedResults);
         setResults(parsedData);
         setAppState('results');
-      } catch (e) {
-        console.error("Failed to parse results from localStorage:", e);
-        // Clear corrupted data from storage
-        localStorage.removeItem(STORAGE_KEY);
       }
+    } catch (e) {
+      console.error("Failed to parse results from localStorage:", e);
+      localStorage.removeItem(STORAGE_KEY);
     }
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []);
 
   const handleUpload = async (file) => {
     if (!file) return;
@@ -462,7 +461,6 @@ function App() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setResults(res.data);
-      // Save results to localStorage on successful analysis
       localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
       setAppState('results');
     } catch (err) {
@@ -485,8 +483,19 @@ function App() {
     if (!dashboardElement || !results) return;
 
     setIsDownloading(true);
+
+    // Give React a moment to re-render with animations disabled
+    await new Promise(resolve => setTimeout(resolve, 500));
+
     try {
-      const canvas = await html2canvas(dashboardElement, { scale: 2, backgroundColor: '#f8fafc' });
+      const canvas = await html2canvas(dashboardElement, {
+        scale: 2,
+        backgroundColor: '#f8fafc', // slate-50
+        useCORS: true,
+        allowTaint: true,
+        logging: false,
+      });
+
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -503,48 +512,45 @@ function App() {
       pdf.text(`Generated on: ${new Date().toLocaleDateString()}`, pdfWidth / 2, yPos, { align: 'center' });
       yPos += 15;
 
-      // --- Dashboard Summary ---
+      // --- Dashboard Summary Image ---
       pdf.setFontSize(16);
       pdf.setTextColor(45, 55, 72);
       pdf.text("Dashboard Summary", 14, yPos);
       yPos += 5;
       pdf.addImage(imgData, 'PNG', 10, yPos, pdfWidth - 20, imgHeight);
-      yPos += imgHeight + 10;
 
-      // --- Risk Details ---
+      // --- Risk Details Table ---
       if (results.risk_sentences?.length > 0) {
         pdf.addPage();
         pdf.setFontSize(16);
         pdf.text("Detailed Risk Analysis", 14, 20);
-
-        pdf.autoTable({
-            startY: 28,
-            head: [['Page', 'Risk Categories', 'Sentence']],
-            body: results.risk_sentences.map(risk => [
-                risk.page,
-                risk.risk_categories.join(', '),
-                risk.sentence,
-            ]),
-            theme: 'striped',
-            headStyles: { fillColor: [74, 85, 104] }, // Slate color
-            styles: { fontSize: 9, cellPadding: 2 },
-            columnStyles: { 2: { cellWidth: 'auto' } },
+        autoTable(pdf,{
+          startY: 28,
+          head: [['Page', 'Risk Categories', 'Sentence']],
+          body: results.risk_sentences.map(risk => [
+            risk.page,
+            risk.risk_categories.join(', '),
+            risk.sentence,
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [74, 85, 104] },
+          styles: { fontSize: 9, cellPadding: 2.5 },
+          columnStyles: { 2: { cellWidth: 'auto' } },
         });
       }
 
-      // --- Extracted Entities ---
+      // --- Extracted Entities Table ---
       if (results.entities?.length > 0) {
         pdf.addPage();
         pdf.setFontSize(16);
         pdf.text("Extracted Entities", 14, 20);
-
-        pdf.autoTable({
-            startY: 28,
-            head: [Object.keys(results.entities[0]).map(k => k.replace(/_/g, ' ').toUpperCase())],
-            body: results.entities.map(e => Object.values(e)),
-            theme: 'grid',
-            headStyles: { fillColor: [74, 85, 104] },
-            styles: { fontSize: 9, cellPadding: 2 },
+        autoTable(pdf,{
+          startY: 28,
+          head: [Object.keys(results.entities[0]).map(k => k.replace(/_/g, ' ').toUpperCase())],
+          body: results.entities.map(e => Object.values(e).map(String)),
+          theme: 'grid',
+          headStyles: { fillColor: [74, 85, 104] },
+          styles: { fontSize: 9, cellPadding: 2.5 },
         });
       }
 
@@ -552,18 +558,23 @@ function App() {
       pdf.save(fileName);
     } catch (pdfError) {
       console.error("Failed to generate PDF:", pdfError);
-      setError("Could not generate PDF report. Please try again.");
+      setError("Could not generate the PDF report. Please try again.");
     } finally {
       setIsDownloading(false);
     }
   };
 
+
   const renderCurrentView = () => {
     switch (activeView) {
-      case 'dashboard': return <DashboardView results={results} />;
-      case 'risks': return <RiskDetailsView results={results} />;
-      case 'entities': return <EntitiesView results={results} />;
-      default: return <DashboardView results={results} />;
+      case 'dashboard':
+        return <DashboardView results={results} isPrinting={isDownloading} />;
+      case 'risks':
+        return <RiskDetailsView results={results} />;
+      case 'entities':
+        return <EntitiesView results={results} />;
+      default:
+        return <DashboardView results={results} isPrinting={isDownloading} />;
     }
   };
 
